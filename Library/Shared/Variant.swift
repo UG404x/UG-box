@@ -24,6 +24,9 @@ public enum Variant {
         public static let inDebug = false
     #endif
 
+    // UG Box is sideloaded and never distributed through the App Store.
+    public static let underAppStore = false
+
     #if os(iOS)
         public static var debugNoIOS26 = false
         public static var debugNoIOS18 = false
