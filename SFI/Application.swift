@@ -22,6 +22,8 @@ struct Application: App {
     var body: some Scene {
         WindowGroup {
             MainView()
+                .preferredColorScheme(.dark)
+                .tint(UGTheme.accent)
                 .tailscaleStatusSubscription(tailscaleViewModel, environments: environments, peerStore: peerStore)
                 .environmentModel(environments)
                 .environmentModel(peerStore)
