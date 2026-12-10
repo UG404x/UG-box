@@ -8,6 +8,9 @@ public enum NavigationPage: Int, CaseIterable, Identifiable {
     }
 
     case dashboard
+    #if os(iOS)
+        case profiles
+    #endif
     #if !os(tvOS)
         case groups
         case connections
@@ -22,6 +25,10 @@ public extension NavigationPage {
         switch snapshotValue.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
         case "dashboard":
             self = .dashboard
+        #if os(iOS)
+            case "profiles":
+                self = .profiles
+        #endif
         case "logs":
             self = .logs
         case "tools":
@@ -41,13 +48,17 @@ public extension NavigationPage {
 
     #if !os(tvOS)
         static var sidebarDefaultPages: [NavigationPage] {
-            [.logs, .tools, .settings]
+            #if os(iOS)
+                [.profiles, .logs, .tools, .settings]
+            #else
+                [.logs, .tools, .settings]
+            #endif
         }
     #endif
 
     #if os(iOS)
         static var tabPages: [NavigationPage] {
-            [.dashboard, .logs, .tools, .settings]
+            [.dashboard, .profiles, .settings]
         }
     #endif
 
@@ -59,7 +70,11 @@ public extension NavigationPage {
     var title: String {
         switch self {
         case .dashboard:
-            return String(localized: "Dashboard")
+            return String(localized: "Home")
+        #if os(iOS)
+            case .profiles:
+                return String(localized: "Profiles")
+        #endif
         #if !os(tvOS)
             case .groups:
                 return String(localized: "Groups")
@@ -78,7 +93,11 @@ public extension NavigationPage {
     private var iconImage: String {
         switch self {
         case .dashboard:
-            return "text.and.command.macwindow"
+            return "house.fill"
+        #if os(iOS)
+            case .profiles:
+                return "person.2.fill"
+        #endif
         #if !os(tvOS)
             case .groups:
                 return "rectangle.3.group.fill"
@@ -99,7 +118,15 @@ public extension NavigationPage {
         Group {
             switch self {
             case .dashboard:
-                DashboardView()
+                #if os(iOS)
+                    UGHomeView()
+                #else
+                    DashboardView()
+                #endif
+            #if os(iOS)
+                case .profiles:
+                    UGProfilesView()
+            #endif
             #if !os(tvOS)
                 case .groups:
                     GroupListView()
@@ -111,12 +138,16 @@ public extension NavigationPage {
             case .tools:
                 ToolsView()
             case .settings:
-                SettingView()
+                #if os(iOS)
+                    UGSettingsView()
+                #else
+                    SettingView()
+                #endif
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         #if os(iOS)
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(UGTheme.background)
         #endif
     }
 
