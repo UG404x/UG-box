@@ -1,0 +1,98 @@
+# Codemagic build config for UG Box (iOS) — unsigned IPA.
+# Add this file to the repo root (UG404x/UG-box, branch dev) and connect
+# the repo at codemagic.io. The build mirrors
+# .github/workflows/build-ipa.yml and produces UG-Box-unsigned.ipa,
+# which is then signed with ESign. Manual builds can be started from
+# the Codemagic dashboard; push builds trigger on the dev branch.
+
+workflows:
+  ug-box-ios:
+    name: UG Box iOS
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: 'dev'
+          include: true
+          source: true
+    scripts:
+      - name: Checkout submodules
+        script: |
+          git submodule update --init --recursive
+
+      - name: Set up Go 1.26
+        script: |
+          if go version 2>/dev/null | grep -Eq 'go1\.(2[6-9]|[3-9][0-9])'; then
+            echo "Go already OK: $(go version)"
+          else
+            echo "Installing Go 1.26.11..."
+            curl -sSL -o /tmp/go1.26.tar.gz https://go.dev/dl/go1.26.11.darwin-arm64.tar.gz
+            mkdir -p "$HOME/go-1.26"
+            tar -C "$HOME/go-1.26" -xzf /tmp/go1.26.tar.gz
+            echo "export PATH=\"$HOME/go-1.26/go/bin:\$PATH\"" > .ugbox-env
+            export PATH="$HOME/go-1.26/go/bin:$PATH"
+            go version
+          fi
+
+      - name: Clone sing-box core
+        script: |
+          rm -rf "$HOME/sing-box"
+          git clone --depth 1 --branch testing https://github.com/SagerNet/sing-box.git "$HOME/sing-box"
+
+      - name: Install gomobile
+        script: |
+          [ -f .ugbox-env ] && source .ugbox-env
+          go install github.com/sagernet/gomobile/cmd/gomobile@v0.1.13
+          go install github.com/sagernet/gomobile/cmd/gobind@v0.1.13
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          which gomobile
+          which gobind
+
+      - name: Build Libbox
+        script: |
+          [ -f .ugbox-env ] && source .ugbox-env
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          cd "$HOME/sing-box"
+          go run ./cmd/internal/build_libbox -target apple -platform ios
+          cp -R Libbox.xcframework "$CM_BUILD_DIR/Libbox.xcframework"
+          ls -la "$CM_BUILD_DIR/Libbox.xcframework"
+
+      - name: Generate app icon
+        script: |
+          python3 -m pip install --quiet --user pillow
+          python3 .github/scripts/make_icon.py
+          ls -la SFI/Assets.xcassets/AppIcon.appiconset/
+
+      - name: Xcode version
+        script: |
+          xcodebuild -version
+
+      - name: Build SFI (unsigned)
+        script: |
+          xcodebuild build \
+            -scheme SFI \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            -skipMacroValidation \
+            -skipPackagePluginValidation \
+            INFOPLIST_KEY_CFBundleDisplayName="UG Box" \
+            MARKETING_VERSION="1.0" \
+            -derivedDataPath build/DerivedData
+
+      - name: Package IPA
+        script: |
+          APP_PATH=$(find build/DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" -type d | head -n 1)
+          echo "App: $APP_PATH"
+          test -n "$APP_PATH"
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r UG-Box-unsigned.ipa Payload
+          ls -lh UG-Box-unsigned.ipa
+
+    artifacts:
+      - UG-Box-unsigned.ipa
