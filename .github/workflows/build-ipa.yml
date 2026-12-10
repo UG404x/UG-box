@@ -44,7 +44,7 @@ jobs:
 
       - name: Generate app icon
         run: |
-          python3 -m pip install --quiet pillow
+          python3 -m pip install --quiet --user --break-system-packages pillow
           python3 .github/scripts/make_icon.py
           ls -la SFI/Assets.xcassets/AppIcon.appiconset/
 
