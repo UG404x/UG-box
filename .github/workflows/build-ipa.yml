@@ -1,0 +1,82 @@
+name: Build UG Box IPA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-ipa.yml'
+      - '.github/scripts/make_icon.py'
+      - 'ApplicationLibrary/Views/UG/**'
+      - 'ApplicationLibrary/Views/NavigationPage.swift'
+      - 'SFI/**'
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout UG-box
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Clone sing-box core
+        run: git clone --depth 1 --branch testing https://github.com/SagerNet/sing-box.git "$RUNNER_TEMP/sing-box"
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+
+      - name: Install gomobile
+        run: |
+          go install github.com/sagernet/gomobile/cmd/gomobile@v0.1.13
+          go install github.com/sagernet/gomobile/cmd/gobind@v0.1.13
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          which gomobile
+          which gobind
+
+      - name: Build Libbox
+        run: |
+          cd "$RUNNER_TEMP/sing-box"
+          go run ./cmd/internal/build_libbox -target apple -platform ios
+          cp -R Libbox.xcframework "$GITHUB_WORKSPACE/Libbox.xcframework"
+          ls -la "$GITHUB_WORKSPACE/Libbox.xcframework"
+
+      - name: Generate app icon
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 .github/scripts/make_icon.py
+          ls -la SFI/Assets.xcassets/AppIcon.appiconset/
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      - name: Build SFI (unsigned)
+        run: |
+          xcodebuild build \
+            -scheme SFI \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            -skipMacroValidation \
+            -skipPackagePluginValidation \
+            INFOPLIST_KEY_CFBundleDisplayName="UG Box" \
+            MARKETING_VERSION="1.0" \
+            -derivedDataPath build/DerivedData
+
+      - name: Package IPA
+        run: |
+          APP_PATH=$(find build/DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" -type d | head -n 1)
+          echo "App: $APP_PATH"
+          test -n "$APP_PATH"
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r UG-Box-unsigned.ipa Payload
+          ls -lh UG-Box-unsigned.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: UG-Box-unsigned-ipa
+          path: UG-Box-unsigned.ipa
+          if-no-files-found: error
