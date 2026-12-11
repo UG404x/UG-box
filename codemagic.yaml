@@ -24,19 +24,16 @@ workflows:
         script: |
           git submodule update --init --recursive
 
-      - name: Set up Go 1.24
+      - name: Set up Go 1.26.10
         script: |
-          if go version 2>/dev/null | grep -Eq 'go1\.(2[4-9]|[3-9][0-9])'; then
-            echo "Go already OK: $(go version)"
-          else
-            echo "Installing Go 1.24.0..."
-            curl -sSL -o /tmp/go1.24.tar.gz https://go.dev/dl/go1.24.0.darwin-arm64.tar.gz
-            mkdir -p "$HOME/go-1.24"
-            tar -C "$HOME/go-1.24" -xzf /tmp/go1.24.tar.gz
-            echo "export PATH=\"$HOME/go-1.24/go/bin:\$PATH\"" > .ugbox-env
-            export PATH="$HOME/go-1.24/go/bin:$PATH"
-            go version
-          fi
+          echo "Installing Go 1.26.10 (exact version the working original uses)..."
+          curl -sSL -o /tmp/go1.26.10.tar.gz https://go.dev/dl/go1.26.10.darwin-arm64.tar.gz
+          rm -rf "$HOME/go-1.26.10"
+          mkdir -p "$HOME/go-1.26.10"
+          tar -C "$HOME/go-1.26.10" -xzf /tmp/go1.26.10.tar.gz
+          echo "export PATH=\"$HOME/go-1.26.10/go/bin:\$PATH\"" > .ugbox-env
+          export PATH="$HOME/go-1.26.10/go/bin:$PATH"
+          go version
 
       - name: Clone sing-box core
         script: |
